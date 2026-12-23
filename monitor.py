@@ -7,7 +7,7 @@ Configuration par variables d'environnement (voir README.md) :
   NTFY_TOPIC  -> nom du canal ntfy (facultatif : sinon dérivé de MAIL_TO)
   MAIL_TO, SMTP_USER, SMTP_PASSWORD -> facultatifs : envoi d'un mail en plus via Gmail
   PERIODES    -> identifiants de semaines à surveiller, séparés par des virgules (optionnel)
-  MODE        -> "normal" (défaut) ou "test" (envoie tout de suite un mail de test)
+  MODE        -> "normal" (défaut) ou "test" (envoie une notification de test, sans rien mémoriser)
 
 Règle anti-doublon : une semaine est identifiée par son intitulé
 (« Du 30 novembre au 6 décembre 2026 »). Dès qu'elle contient au moins SEUIL_PLANNING
@@ -38,7 +38,7 @@ SITE = "https://aquanova-america.fr"
 PAGE_RESERVER = f"{SITE}/module-inscriptions/reserver/"
 FICHIER_ETAT = Path(os.environ.get("STATE_FILE", "etat.json"))
 
-MAX_PAGES = 10          # nombre maximum de semaines lues à chaque vérification
+MAX_PAGES = 6           # la première semaine est lue deux fois : 5 semaines distinctes
 PAUSE_ENTRE_PAGES = 2   # secondes, pour ne pas charger le site
 JOURS_DE_MEMOIRE = 90   # on oublie les semaines signalées il y a plus de 90 jours
 SEUIL_PLANNING = int(os.environ.get("SEUIL_PLANNING") or 20)  # séances pour dire « planning publié »
@@ -261,6 +261,11 @@ def main() -> int:
     etat["echecs"] = 0
     etat["alerte_erreur"] = False
 
+    if mode == "test":
+        # Ne rien mémoriser : sinon un planning découvert pendant un test ne serait jamais signalé.
+        mail_simple("✅ Alerte Aquanova : test", [("Test réussi, la surveillance fonctionne.", PAGE_RESERVER)])
+        return 0
+
     nouvelles = []
     for page in pages:
         print(f"{page['semaine']} : {page['nb_seances']} séance(s)")
@@ -271,9 +276,7 @@ def main() -> int:
     limite = (date.today() - timedelta(days=JOURS_DE_MEMOIRE)).isoformat()
     etat["semaines"] = {s: d for s, d in etat["semaines"].items() if d >= limite}
 
-    if mode == "test":
-        mail_simple("✅ Alerte Aquanova : test", [("Test réussi, la surveillance fonctionne.", PAGE_RESERVER)])
-    elif etat_existant is None:
+    if etat_existant is None:
         print("Première vérification : plannings actuels mémorisés, pas de mail.")
     elif nouvelles:
         mail_simple("🏊 Nouveau planning disponible à Aquanova",

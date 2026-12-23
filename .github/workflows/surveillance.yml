@@ -2,14 +2,14 @@ name: Surveillance des séances
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # toutes les 30 minutes
+    - cron: "22,52 * * * *"   # simple secours : GitHub saute la plupart de ces horaires (voir README)
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = envoyer tout de suite un mail récapitulatif"
+        description: "test = envoyer tout de suite une notification de test"
         type: choice
         options: [test, normal]
-        default: test
+        default: normal
 
 permissions:
   contents: write
@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # etat.json à jour même si l'exécution a attendu la précédente
 
       - uses: actions/setup-python@v5
         with:
